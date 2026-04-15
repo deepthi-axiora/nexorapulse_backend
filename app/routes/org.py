@@ -39,18 +39,20 @@ def register_org(data: OrgRegister, db: Session = Depends(get_db)):
 
         # ✅ Create first user (owner)
         user = User(
-            email=data.email,
-            password=hash_password(data.password),
-            organization_id=org.id
+          email=data.email,
+          password=hash_password(data.password),
+          organization_id=org.id,
+          role="admin"   # 👈 ADD THIS
         )
 
         db.add(user)
         db.commit()
 
         return success_response("Workspace created successfully", {
-            "org_id": org.id,
-            "workspace_url": org.workspace_url
-        })
+        "org_id": org.id,
+        "workspace_url": org.workspace_url,
+        "role": "admin"
+       })
 
     except Exception:
         db.rollback()

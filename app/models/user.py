@@ -10,4 +10,6 @@ class User(Base):
     password = Column(String)
     organization_id = Column(Integer, ForeignKey("organizations.id"), nullable=False)
 
+    role = Column(String, default="member")  
+
     organization = relationship("Organization")
