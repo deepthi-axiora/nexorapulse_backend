@@ -1,21 +1,39 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+
 from app.models.survey import Survey
 from app.schemas.survey import SurveyCreate
 from app.utils.deps import get_db, get_current_user
 from app.models.user import User
-from app.utils.response import success_response   # ✅ ADD THIS
+from app.utils.response import success_response
 
 router = APIRouter()
 
 
-# ✅ CREATE SURVEY
 @router.post("/")
 def create_survey(
     survey: SurveyCreate,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
+    """
+    Create a new survey.
+
+    Only admin users can create surveys.
+
+    Args:
+        survey (SurveyCreate): Survey input data
+        db (Session): Database session
+        current_user (User): Logged-in user
+
+    Returns:
+        dict: Created survey details
+    """
+
+    # ✅ Only admin can create
+    if current_user.role != "admin":
+        raise HTTPException(status_code=403, detail="Only admin can create surveys")
+
     new_survey = Survey(
         title=survey.title,
         description=survey.description,
@@ -34,12 +52,15 @@ def create_survey(
     return success_response("Survey created", new_survey)
 
 
-# ✅ GET ALL SURVEYS
 @router.get("/")
 def get_surveys(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
+    """
+    Get all surveys for the current user's organization.
+    """
+
     surveys = db.query(Survey).filter(
         Survey.organization_id == current_user.organization_id
     ).all()
@@ -47,13 +68,16 @@ def get_surveys(
     return success_response("Surveys fetched", surveys)
 
 
-# ✅ GET SINGLE SURVEY
 @router.get("/{survey_id}")
 def get_survey(
     survey_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
+    """
+    Get a single survey by ID (restricted to user's organization).
+    """
+
     survey = db.query(Survey).filter(
         Survey.id == survey_id,
         Survey.organization_id == current_user.organization_id
@@ -65,7 +89,6 @@ def get_survey(
     return success_response("Survey fetched", survey)
 
 
-# ✅ UPDATE SURVEY
 @router.put("/{survey_id}")
 def update_survey(
     survey_id: int,
@@ -73,6 +96,15 @@ def update_survey(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
+    """
+    Update an existing survey.
+
+    Only admin users can update surveys.
+    """
+
+    if current_user.role != "admin":
+        raise HTTPException(status_code=403, detail="Only admin can update surveys")
+
     survey = db.query(Survey).filter(
         Survey.id == survey_id,
         Survey.organization_id == current_user.organization_id
@@ -94,13 +126,21 @@ def update_survey(
     return success_response("Survey updated", survey)
 
 
-# ✅ DELETE SURVEY
 @router.delete("/{survey_id}")
 def delete_survey(
     survey_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
+    """
+    Delete a survey.
+
+    Only admin users can delete surveys.
+    """
+
+    if current_user.role != "admin":
+        raise HTTPException(status_code=403, detail="Only admin can delete surveys")
+
     survey = db.query(Survey).filter(
         Survey.id == survey_id,
         Survey.organization_id == current_user.organization_id

@@ -13,15 +13,24 @@ from app.utils.response import success_response
 router = APIRouter()
 
 
-# ✅ GET PUBLIC SURVEY
 @router.get("/survey/{survey_id}")
 def get_public_survey(survey_id: int, db: Session = Depends(get_db)):
+    """
+    Fetch a public survey with its questions.
+
+    Flow:
+    1. Check survey exists
+    2. Check expiry
+    3. Fetch questions
+    4. Return structured response
+    """
+
     survey = db.query(Survey).filter(Survey.id == survey_id).first()
 
     if not survey:
         raise HTTPException(status_code=404, detail="Survey not found")
 
-    # 🔥 EXPIRY CHECK (IMPORTANT)
+    # 🔥 Expiry check
     if survey.expiry_date and survey.expiry_date < datetime.utcnow():
         raise HTTPException(status_code=400, detail="Survey expired")
 
@@ -42,35 +51,65 @@ def get_public_survey(survey_id: int, db: Session = Depends(get_db)):
     })
 
 
-# ✅ SUBMIT PUBLIC RESPONSE
 @router.post("/response")
 def submit_public_response(data: ResponseCreate, db: Session = Depends(get_db)):
+    """
+    Submit responses for a public survey.
+
+    Flow:
+    1. Validate survey exists
+    2. Check expiry
+    3. Validate answers
+    4. Create response
+    5. Store answers
+    """
 
     survey = db.query(Survey).filter(Survey.id == data.survey_id).first()
+
     if not survey:
         raise HTTPException(status_code=404, detail="Survey not found")
 
-    # 🔥 EXPIRY CHECK
+    # 🔥 Expiry check
     if survey.expiry_date and survey.expiry_date < datetime.utcnow():
         raise HTTPException(status_code=400, detail="Survey expired")
 
+    # ❗ Validate answers
+    if not data.answers or len(data.answers) == 0:
+        raise HTTPException(status_code=400, detail="Answers cannot be empty")
+
     try:
+        # ✅ Create response
         new_response = Response(survey_id=data.survey_id)
         db.add(new_response)
         db.commit()
         db.refresh(new_response)
 
+        # ✅ Store answers
         for ans in data.answers:
+
+            # 🔒 Validate question belongs to survey
+            question = db.query(Question).filter(
+                Question.id == ans.question_id,
+                Question.survey_id == data.survey_id
+            ).first()
+
+            if not question:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Invalid question ID: {ans.question_id}"
+                )
+
             answer = Answer(
                 response_id=new_response.id,
                 question_id=ans.question_id,
                 answer_text=ans.answer_text
             )
+
             db.add(answer)
 
         db.commit()
 
-        return success_response("Response submitted", {
+        return success_response("Response submitted successfully", {
             "response_id": new_response.id
         })
 
